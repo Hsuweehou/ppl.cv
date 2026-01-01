@@ -22,21 +22,13 @@ namespace cuda {
 
 #define TEXTURE_ALIGNMENT 32
 
-static texture<uchar, cudaTextureType2D,
-               cudaReadModeNormalizedFloat> uchar_c1_ref;
-static texture<uchar4, cudaTextureType2D,
-               cudaReadModeNormalizedFloat> uchar_c4_ref;
-static texture<float, cudaTextureType2D,
-               cudaReadModeElementType> float_c1_ref;
-static texture<float4, cudaTextureType2D,
-               cudaReadModeElementType> float_c4_ref;
-
 template <typename Transform>
 __global__
 void warpLinearTexKernel(const uchar* src, int src_rows, int src_cols,
                          int channels, int src_stride, Transform transform,
                          uchar* dst, int dst_rows, int dst_cols, int dst_stride,
-                         BorderType border_type, uchar border_value) {
+                         BorderType border_type, uchar border_value,
+                         cudaTextureObject_t tex_obj) {
   int element_x = (blockIdx.x << kBlockShiftX0) + threadIdx.x;
   int element_y = (blockIdx.y << kBlockShiftY0) + threadIdx.y;
   if (element_x >= dst_cols || element_y >= dst_rows) {
@@ -66,7 +58,7 @@ void warpLinearTexKernel(const uchar* src, int src_rows, int src_cols,
 
     if (channels == 1) {
       if (flag0 && flag1 && flag2 && flag3) {
-        float value = tex2D(uchar_c1_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+        float value = tex2D<float>(tex_obj, src_xy.x + 0.5f, src_xy.y + 0.5f);
         value *= 255.0f;
 
         uchar* output = (uchar*)(dst + element_y * dst_stride);
@@ -96,7 +88,7 @@ void warpLinearTexKernel(const uchar* src, int src_rows, int src_cols,
     }
     else {  // channels == 4
       if (flag0 && flag1 && flag2 && flag3) {
-        float4 value = tex2D(uchar_c4_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+        float4 value = tex2D<float4>(tex_obj, src_xy.x + 0.5f, src_xy.y + 0.5f);
         value.x *= 255.0f;
         value.y *= 255.0f;
         value.z *= 255.0f;
@@ -132,14 +124,14 @@ void warpLinearTexKernel(const uchar* src, int src_rows, int src_cols,
   }
   else if (border_type == BORDER_REPLICATE) {
     if (channels == 1) {
-      float value = tex2D(uchar_c1_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+      float value = tex2D<float>(tex_obj, src_xy.x + 0.5f, src_xy.y + 0.5f);
       value *= 255.0f;
 
       uchar* output = (uchar*)(dst + element_y * dst_stride);
       output[element_x] = saturateCast(value);
     }
     else {  // channels == 4
-      float4 value = tex2D(uchar_c4_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+      float4 value = tex2D<float4>(tex_obj, src_xy.x + 0.5f, src_xy.y + 0.5f);
       value.x *= 255.0f;
       value.y *= 255.0f;
       value.z *= 255.0f;
@@ -158,7 +150,8 @@ __global__
 void warpLinearTexKernel(const float* src, int src_rows, int src_cols,
                          int channels, int src_stride, Transform transform,
                          float* dst, int dst_rows, int dst_cols, int dst_stride,
-                         BorderType border_type, float border_value) {
+                         BorderType border_type, float border_value,
+                         cudaTextureObject_t tex_obj) {
   int element_x = (blockIdx.x << kBlockShiftX1) + threadIdx.x;
   int element_y = (blockIdx.y << kBlockShiftY1) + threadIdx.y;
   if (element_x >= dst_cols || element_y >= dst_rows) {
@@ -188,7 +181,7 @@ void warpLinearTexKernel(const float* src, int src_rows, int src_cols,
 
     if (channels == 1) {
       if (flag0 && flag1 && flag2 && flag3) {
-        float value = tex2D(float_c1_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+        float value = tex2D<float>(tex_obj, src_xy.x + 0.5f, src_xy.y + 0.5f);
 
         float* output = (float*)((uchar*)dst + element_y * dst_stride);
         output[element_x] = value;
@@ -217,7 +210,7 @@ void warpLinearTexKernel(const float* src, int src_rows, int src_cols,
     }
     else {  // channels == 4
       if (flag0 && flag1 && flag2 && flag3) {
-        float4 value = tex2D(float_c4_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+        float4 value = tex2D<float4>(tex_obj, src_xy.x + 0.5f, src_xy.y + 0.5f);
 
         float4* output = (float4*)((uchar*)dst + element_y * dst_stride);
         output[element_x] = value;
@@ -249,13 +242,13 @@ void warpLinearTexKernel(const float* src, int src_rows, int src_cols,
   }
   else if (border_type == BORDER_REPLICATE) {
     if (channels == 1) {
-      float value = tex2D(float_c1_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+      float value = tex2D<float>(tex_obj, src_xy.x + 0.5f, src_xy.y + 0.5f);
 
       float* output = (float*)((uchar*)dst + element_y * dst_stride);
       output[element_x] = value;
     }
     else {  // channels == 4
-      float4 value = tex2D(float_c4_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+      float4 value = tex2D<float4>(tex_obj, src_xy.x + 0.5f, src_xy.y + 0.5f);
 
       float4* output = (float4*)((uchar*)dst + element_y * dst_stride);
       output[element_x] = value;

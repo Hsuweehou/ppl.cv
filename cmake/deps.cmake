@@ -4,6 +4,12 @@ endif()
 
 include(FetchContent)
 
+# Set CMP0135 policy to NEW to use extraction timestamp for URL downloads
+# This ensures files are rebuilt when URL changes
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+
 set(FETCHCONTENT_BASE_DIR ${HPCC_DEPS_DIR})
 set(FETCHCONTENT_QUIET OFF)
 
@@ -18,6 +24,7 @@ set(__HPCC_COMMIT__ af7dcc6c1b1eaf622b3d01472b89ce62d881f66c)
 if(PPLCV_DEP_HPCC_PKG)
     FetchContent_Declare(hpcc
         URL ${PPLCV_DEP_HPCC_PKG}
+        DOWNLOAD_EXTRACT_TIMESTAMP true
         SOURCE_DIR ${HPCC_DEPS_DIR}/hpcc
         BINARY_DIR ${CMAKE_CURRENT_BINARY_DIR}/hpcc-build
         SUBBUILD_DIR ${HPCC_DEPS_DIR}/hpcc-subbuild)
@@ -35,11 +42,11 @@ endif()
 
 unset(__HPCC_COMMIT__)
 
-FetchContent_GetProperties(hpcc)
-if(NOT hpcc_POPULATED)
-    FetchContent_Populate(hpcc)
-    include(${hpcc_SOURCE_DIR}/cmake/hpcc-common.cmake)
-endif()
+# Use FetchContent_MakeAvailable to populate hpcc and add subdirectory
+FetchContent_MakeAvailable(hpcc)
+# Include hpcc-common.cmake which provides hpcc_declare_* functions
+# This must be included after hpcc is populated but before using those functions
+include(${hpcc_SOURCE_DIR}/cmake/hpcc-common.cmake)
 
 # --------------------------------------------------------------------------- #
 

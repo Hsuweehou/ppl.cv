@@ -17,6 +17,7 @@
 #include "ppl/cv/cuda/warpperspective.h"
 #include "warp.hpp"
 
+#include <cstring>
 #include "utility/utility.hpp"
 
 using namespace ppl::common;
@@ -87,24 +88,31 @@ RetCode warpPerspective(const uchar* src, int src_rows, int src_cols,
 
   if (interpolation == INTERPOLATION_LINEAR) {
     if (channels != 3 && (src_stride & (TEXTURE_ALIGNMENT - 1)) == 0) {
+      cudaResourceDesc resDesc;
+      memset(&resDesc, 0, sizeof(resDesc));
+      resDesc.resType = cudaResourceTypePitch2D;
+      resDesc.res.pitch2D.devPtr = (void*)src;
+      resDesc.res.pitch2D.width = src_cols;
+      resDesc.res.pitch2D.height = src_rows;
+      resDesc.res.pitch2D.pitchInBytes = src_stride * sizeof(uchar);
+
+      cudaTextureDesc texDesc;
+      memset(&texDesc, 0, sizeof(texDesc));
+      texDesc.normalizedCoords = false;
+      texDesc.filterMode = cudaFilterModeLinear;
+      texDesc.addressMode[0] = cudaAddressModeClamp;
+      texDesc.addressMode[1] = cudaAddressModeClamp;
+      texDesc.readMode = cudaReadModeNormalizedFloat;
+
       if (channels == 1) {
-        cudaChannelFormatDesc desc = cudaCreateChannelDesc<uchar>();
-        uchar_c1_ref.normalized = false;
-        uchar_c1_ref.filterMode = cudaFilterModeLinear;
-        uchar_c1_ref.addressMode[0] = cudaAddressModeClamp;
-        uchar_c1_ref.addressMode[1] = cudaAddressModeClamp;
-        code = cudaBindTexture2D(0, uchar_c1_ref, src, desc, src_cols, src_rows,
-                                 (size_t)src_stride);
+        resDesc.res.pitch2D.desc = cudaCreateChannelDesc<uchar>();
       }
       else {  // channels == 4
-        cudaChannelFormatDesc desc = cudaCreateChannelDesc<uchar4>();
-        uchar_c4_ref.normalized = false;
-        uchar_c4_ref.filterMode = cudaFilterModeLinear;
-        uchar_c4_ref.addressMode[0] = cudaAddressModeClamp;
-        uchar_c4_ref.addressMode[1] = cudaAddressModeClamp;
-        code = cudaBindTexture2D(0, uchar_c4_ref, src, desc, src_cols, src_rows,
-                                 (size_t)src_stride);
+        resDesc.res.pitch2D.desc = cudaCreateChannelDesc<uchar4>();
       }
+
+      cudaTextureObject_t texObj = 0;
+      code = cudaCreateTextureObject(&texObj, &resDesc, &texDesc, NULL);
       if (code != cudaSuccess) {
         LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
         return RC_DEVICE_RUNTIME_ERROR;
@@ -112,14 +120,9 @@ RetCode warpPerspective(const uchar* src, int src_rows, int src_cols,
 
       warpLinearTexKernel<PerspectiveTransform><<<grid, block, 0, stream>>>(src,
           src_rows, src_cols, channels, src_stride, perspective_transform, dst,
-          dst_rows, dst_cols, dst_stride, border_type, border_value);
+          dst_rows, dst_cols, dst_stride, border_type, border_value, texObj);
 
-      if (channels == 1) {
-        cudaUnbindTexture(uchar_c1_ref);
-      }
-      else {
-        cudaUnbindTexture(uchar_c4_ref);
-      }
+      cudaDestroyTextureObject(texObj);
     }
     else {
       warpLinearKernel<PerspectiveTransform><<<grid, block, 0, stream>>>(src,
@@ -195,24 +198,31 @@ RetCode warpPerspective(const float* src, int src_rows, int src_cols,
 
   if (interpolation == INTERPOLATION_LINEAR) {
     if (channels != 3 && (src_stride & (TEXTURE_ALIGNMENT - 1)) == 0) {
+      cudaResourceDesc resDesc;
+      memset(&resDesc, 0, sizeof(resDesc));
+      resDesc.resType = cudaResourceTypePitch2D;
+      resDesc.res.pitch2D.devPtr = (void*)src;
+      resDesc.res.pitch2D.width = src_cols;
+      resDesc.res.pitch2D.height = src_rows;
+      resDesc.res.pitch2D.pitchInBytes = src_stride * sizeof(float);
+
+      cudaTextureDesc texDesc;
+      memset(&texDesc, 0, sizeof(texDesc));
+      texDesc.normalizedCoords = false;
+      texDesc.filterMode = cudaFilterModeLinear;
+      texDesc.addressMode[0] = cudaAddressModeClamp;
+      texDesc.addressMode[1] = cudaAddressModeClamp;
+      texDesc.readMode = cudaReadModeElementType;
+
       if (channels == 1) {
-        cudaChannelFormatDesc desc = cudaCreateChannelDesc<float>();
-        float_c1_ref.normalized = false;
-        float_c1_ref.filterMode = cudaFilterModeLinear;
-        float_c1_ref.addressMode[0] = cudaAddressModeClamp;
-        float_c1_ref.addressMode[1] = cudaAddressModeClamp;
-        code = cudaBindTexture2D(0, float_c1_ref, src, desc, src_cols, src_rows,
-                                 (size_t)src_stride);
+        resDesc.res.pitch2D.desc = cudaCreateChannelDesc<float>();
       }
       else {  // channels == 4
-        cudaChannelFormatDesc desc = cudaCreateChannelDesc<float4>();
-        float_c4_ref.normalized = false;
-        float_c4_ref.filterMode = cudaFilterModeLinear;
-        float_c4_ref.addressMode[0] = cudaAddressModeClamp;
-        float_c4_ref.addressMode[1] = cudaAddressModeClamp;
-        code = cudaBindTexture2D(0, float_c4_ref, src, desc, src_cols, src_rows,
-                                 (size_t)src_stride);
+        resDesc.res.pitch2D.desc = cudaCreateChannelDesc<float4>();
       }
+
+      cudaTextureObject_t texObj = 0;
+      code = cudaCreateTextureObject(&texObj, &resDesc, &texDesc, NULL);
       if (code != cudaSuccess) {
         LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
         return RC_DEVICE_RUNTIME_ERROR;
@@ -220,14 +230,9 @@ RetCode warpPerspective(const float* src, int src_rows, int src_cols,
 
       warpLinearTexKernel<PerspectiveTransform><<<grid, block, 0, stream>>>(src,
           src_rows, src_cols, channels, src_stride, perspective_transform, dst,
-          dst_rows, dst_cols, dst_stride, border_type, border_value);
+          dst_rows, dst_cols, dst_stride, border_type, border_value, texObj);
 
-      if (channels == 1) {
-        cudaUnbindTexture(float_c1_ref);
-      }
-      else {
-        cudaUnbindTexture(float_c4_ref);
-      }
+      cudaDestroyTextureObject(texObj);
     }
     else {
       warpLinearKernel<PerspectiveTransform><<<grid, block, 0, stream>>>(src,

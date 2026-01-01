@@ -1,4 +1,12 @@
 cmake_minimum_required(VERSION 3.14)
+
+# Set CMP0135 policy to NEW to use extraction timestamp for URL downloads
+# This ensures files are rebuilt when URL changes
+# Must be set before any FetchContent_Declare calls
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+
 project(ppl.cv)
 
 include(cmake/deps.cmake)

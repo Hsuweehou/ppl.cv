@@ -1,12 +1,31 @@
+# Set CMP0146 policy to OLD to allow FindCUDA module usage in hpcc dependency
+# This suppresses the warning about FindCUDA being removed
+if(POLICY CMP0146)
+    cmake_policy(SET CMP0146 OLD)
+endif()
+
 include(${HPCC_DEPS_DIR}/hpcc/cmake/cuda-common.cmake)
 
 if(PPLCV_USE_MSVC_STATIC_RUNTIME)
     hpcc_cuda_use_msvc_static_runtime()
 endif()
 
+# Explicitly set CUDA architectures to avoid auto-detection of unsupported architectures
+# This prevents CMake from automatically adding compute_89 which may not be supported
+# Use FORCE to override any auto-detection
+# Note: CUDA 12.x no longer supports compute_35 and compute_37
+if(CUDA_VERSION_MAJOR VERSION_GREATER_EQUAL "12")
+    set(CMAKE_CUDA_ARCHITECTURES "50;53;60;61;62;70;72;75;80;86;87" CACHE STRING "CUDA architectures to build for" FORCE)
+else()
+    set(CMAKE_CUDA_ARCHITECTURES "35;37;50;53;60;61;62;70;72;75;80;86;87" CACHE STRING "CUDA architectures to build for" FORCE)
+endif()
+
 set(_NVCC_FLAGS )
-set(_NVCC_FLAGS "${_NVCC_FLAGS} -gencode arch=compute_35,code=sm_35")
-set(_NVCC_FLAGS "${_NVCC_FLAGS} -gencode arch=compute_37,code=sm_37")
+# CUDA 12.x no longer supports compute_35 and compute_37
+if(CUDA_VERSION_MAJOR VERSION_LESS "12")
+    set(_NVCC_FLAGS "${_NVCC_FLAGS} -gencode arch=compute_35,code=sm_35")
+    set(_NVCC_FLAGS "${_NVCC_FLAGS} -gencode arch=compute_37,code=sm_37")
+endif()
 set(_NVCC_FLAGS "${_NVCC_FLAGS} -gencode arch=compute_50,code=sm_50")
 set(_NVCC_FLAGS "${_NVCC_FLAGS} -gencode arch=compute_53,code=sm_53")
 if(CUDA_VERSION_MAJOR VERSION_GREATER_EQUAL "8")
@@ -28,6 +47,15 @@ if (CUDA_VERSION_MAJOR VERSION_GREATER_EQUAL "11")
     endif ()
     if (CUDA_VERSION_MINOR VERSION_GREATER_EQUAL "4")
         set(_NVCC_FLAGS "${_NVCC_FLAGS} -gencode arch=compute_87,code=sm_87")
+    endif ()
+endif ()
+if (CUDA_VERSION_MAJOR VERSION_GREATER_EQUAL "12")
+    if (CUDA_VERSION_MINOR VERSION_GREATER_EQUAL "8")
+        # CUDA 12.8+ may support compute_89 architecture
+        # Only add if CUDA toolkit actually supports it
+        # Note: compute_89 support may vary by CUDA version
+        # Commenting out to avoid compilation errors if not supported
+        # set(_NVCC_FLAGS "${_NVCC_FLAGS} -gencode arch=compute_89,code=sm_89")
     endif ()
 endif ()
 set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} ${_NVCC_FLAGS}")
