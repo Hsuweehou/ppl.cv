@@ -1,3 +1,6 @@
+## ppl.cv for cuda12.8
+Firstly , thanks to the original repo. Openppl is a convenient library for us developer to use,but unfortunately it didn't support on the platform I’m using which is cuda12.8 and vs2019.So I modified the .cmake files and .cu file to make it work on those platform I'm using.
+
 ## What is ppl.cv
 
 *ppl.cv* comes from the image processing demand of different teams in sensetime, and provides a set of high performance implementations of commonly adopted image algorithms, which are used in the pipeline of different deep learning applications.
